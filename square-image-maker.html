@@ -71,6 +71,7 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
+            min-width: 150px;
         }
 
         label {
@@ -86,6 +87,19 @@
             font-size: 16px;
             cursor: pointer;
             transition: all 0.2s;
+        }
+
+        input[type="number"] {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 2px solid #ddd;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
         }
 
         select {
@@ -219,6 +233,24 @@
                     <option value="black">Black</option>
                 </select>
             </div>
+
+            <div class="control-group">
+                <label for="exportSize">Export Size:</label>
+                <select id="exportSize">
+                    <option value="original">Original Size</option>
+                    <option value="512">512 × 512 px</option>
+                    <option value="1024">1024 × 1024 px</option>
+                    <option value="1920">1920 × 1920 px</option>
+                    <option value="2048">2048 × 2048 px</option>
+                    <option value="4096">4096 × 4096 px</option>
+                    <option value="custom">Custom Size</option>
+                </select>
+            </div>
+
+            <div class="control-group" id="customSizeGroup" style="display: none;">
+                <label for="customSize">Custom Size (px):</label>
+                <input type="number" id="customSize" min="1" max="10000" value="1000" placeholder="Enter size">
+            </div>
             
             <div class="control-group">
                 <label>&nbsp;</label>
@@ -246,6 +278,9 @@
         const uploadArea = document.getElementById('uploadArea');
         const fileInput = document.getElementById('fileInput');
         const borderColor = document.getElementById('borderColor');
+        const exportSize = document.getElementById('exportSize');
+        const customSize = document.getElementById('customSize');
+        const customSizeGroup = document.getElementById('customSizeGroup');
         const downloadAllBtn = document.getElementById('downloadAllBtn');
         const clearBtn = document.getElementById('clearBtn');
         const stats = document.getElementById('stats');
@@ -284,6 +319,23 @@
 
         borderColor.addEventListener('change', () => {
             if (images.length > 0) {
+                processAllImages();
+            }
+        });
+
+        exportSize.addEventListener('change', () => {
+            if (exportSize.value === 'custom') {
+                customSizeGroup.style.display = 'flex';
+            } else {
+                customSizeGroup.style.display = 'none';
+            }
+            if (images.length > 0) {
+                processAllImages();
+            }
+        });
+
+        customSize.addEventListener('change', () => {
+            if (images.length > 0 && exportSize.value === 'custom') {
                 processAllImages();
             }
         });
@@ -330,19 +382,35 @@
             
             images.forEach((item, index) => {
                 const img = item.image;
-                const maxDim = Math.max(img.width, img.height);
+                const originalMaxDim = Math.max(img.width, img.height);
+                
+                // Determine export size
+                let targetSize;
+                if (exportSize.value === 'original') {
+                    targetSize = originalMaxDim;
+                } else if (exportSize.value === 'custom') {
+                    targetSize = parseInt(customSize.value) || originalMaxDim;
+                } else {
+                    targetSize = parseInt(exportSize.value);
+                }
                 
                 const canvas = document.createElement('canvas');
-                canvas.width = maxDim;
-                canvas.height = maxDim;
+                canvas.width = targetSize;
+                canvas.height = targetSize;
                 const ctx = canvas.getContext('2d');
                 
                 ctx.fillStyle = color;
-                ctx.fillRect(0, 0, maxDim, maxDim);
+                ctx.fillRect(0, 0, targetSize, targetSize);
                 
-                const x = (maxDim - img.width) / 2;
-                const y = (maxDim - img.height) / 2;
-                ctx.drawImage(img, x, y);
+                // Calculate scaling
+                const scale = targetSize / originalMaxDim;
+                const scaledWidth = img.width * scale;
+                const scaledHeight = img.height * scale;
+                
+                const x = (targetSize - scaledWidth) / 2;
+                const y = (targetSize - scaledHeight) / 2;
+                
+                ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
                 
                 item.canvas = canvas;
                 
@@ -351,6 +419,7 @@
                 card.innerHTML = `
                     <canvas></canvas>
                     <div class="image-name" title="${item.name}">${item.name}</div>
+                    <div class="image-name" style="font-size: 11px; color: #999;">${targetSize} × ${targetSize} px</div>
                     <div class="image-actions">
                         <button onclick="downloadSingle(${index})">Download</button>
                     </div>
