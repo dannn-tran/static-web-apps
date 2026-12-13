@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vietnamese Text Converter</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#202735;background:#f3f5f8}*{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:0 auto;padding:64px 24px}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:0 0 12px}p{color:#5d687a;line-height:1.6;margin:0 0 26px}.panels{display:grid;grid-template-columns:1fr 1fr;gap:20px}.panel{background:#fff;border:1px solid #dce2eb;border-radius:14px;padding:20px;box-shadow:0 8px 30px #17243b08}label{display:block;font-weight:650;margin-bottom:12px}fieldset{border:0;padding:0;margin:0 0 20px}legend{font-weight:650;margin-bottom:12px}fieldset label{display:flex;align-items:center;gap:8px;font-weight:400;margin-bottom:8px}input[type=radio],input[type=checkbox]{accent-color:#4058d6}.auto-option{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:18px}textarea{width:100%;min-height:260px;resize:vertical;border:1px solid #cbd4e1;border-radius:8px;padding:14px;font-family:inherit;font-size:1rem;line-height:1.6;color:#202735}textarea:focus{outline:2px solid #6379e7;outline-offset:2px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:8px;padding:11px 17px;background:#4058d6;color:white;font:inherit;font-weight:600;cursor:pointer}button.secondary{background:#edf0f7;color:#344158}button:hover{filter:brightness(.95)}.note{font-size:.9rem;margin-top:24px}#detection{margin:0 0 16px;color:#4058d6;font-size:.9rem}#detection:empty{display:none}#status{min-height:1.5em;margin:14px 0 0;color:#4058d6;font-size:.9rem}@media(max-width:650px){main{padding:36px 16px}.panels{grid-template-columns:1fr}textarea{min-height:180px}}
+</style></head><body><main><h1>Vietnamese Text Converter</h1><p>Convert Vietnamese text from legacy TCVN3 (ABC) or VNI Windows encoding to Unicode. Choose a source encoding and paste your text to convert it.</p><div class="panels"><section class="panel"><label class="auto-option"><input type="checkbox" id="auto-detect" checked> Auto-detect</label><fieldset><legend>Source encoding</legend><label><input type="radio" name="encoding" value="unicode"> Unicode</label><label><input type="radio" name="encoding" value="vni"> VNI Windows</label><label><input type="radio" name="encoding" value="tcvn3"> TCVN3 (ABC)</label><label><input type="radio" name="encoding" value="tcvn3-upper"> TCVN3 uppercase font (ABC)</label></fieldset><p id="detection" role="status" aria-live="polite"></p><label for="source">Source text</label><textarea id="source" placeholder="Paste text here…" spellcheck="false"></textarea><div class="actions"><button id="clear" class="secondary" type="button">Clear</button></div></section><section class="panel"><label for="result">Unicode text</label><textarea id="result" placeholder="Converted text appears here…" readonly></textarea><div class="actions"><button id="copy" class="secondary" type="button">Copy result</button></div></section></div><p id="status" role="status" aria-live="polite"></p><p class="note">Conversion happens in your browser. Choose the encoding used by your source, or try Auto-detect. Detection is a best guess. For uppercase text from an ABC font, try TCVN3 uppercase font. This tool handles pasted text, not VNI number-key typing or document formatting. Other text containing VNI character sequences may also be changed.</p></main><script>
+// VNI Windows mapping adapted from https://gist.github.com/haiconmeo/27b2442906c79a574340ab91617b6dbb
+const pairs = [["AØ", "À"], ["AÙ", "Á"], ["AÂ", "Â"], ["AÕ", "Ã"], ["EØ", "È"], ["EÙ", "É"], ["EÂ", "Ê"], ["Ì", "Ì"], ["Í", "Í"], ["OØ", "Ò"], ["OÙ", "Ó"], ["OÂ", "Ô"], ["OÕ", "Õ"], ["UØ", "Ù"], ["UÙ", "Ú"], ["YÙ", "Ý"], ["aø", "à"], ["aù", "á"], ["aâ", "â"], ["aõ", "ã"], ["eø", "è"], ["eù", "é"], ["eâ", "ê"], ["ì", "ì"], ["í", "í"], ["oø", "ò"], ["où", "ó"], ["oâ", "ô"], ["oõ", "õ"], ["uø", "ù"], ["uù", "ú"], ["yù", "ý"], ["AÊ", "Ă"], ["aê", "ă"], ["Ñ", "Đ"], ["ñ", "đ"], ["Ó", "Ĩ"], ["ó", "ĩ"], ["UÕ", "Ũ"], ["uõ", "ũ"], ["Ô", "Ơ"], ["ô", "ơ"], ["Ö", "Ư"], ["ö", "ư"], ["AÏ", "Ạ"], ["aï", "ạ"], ["AÛ", "Ả"], ["aû", "ả"], ["AÁ", "Ấ"], ["aá", "ấ"], ["AÀ", "Ầ"], ["aà", "ầ"], ["AÅ", "Ẩ"], ["aå", "ẩ"], ["AÃ", "Ẫ"], ["aã", "ẫ"], ["AÄ", "Ậ"], ["aä", "ậ"], ["AÉ", "Ắ"], ["aé", "ắ"], ["AÈ", "Ằ"], ["aè", "ằ"], ["AÚ", "Ẳ"], ["aú", "ẳ"], ["AÜ", "Ẵ"], ["aü", "ẵ"], ["AË", "Ặ"], ["aë", "ặ"], ["EÏ", "Ẹ"], ["eï", "ẹ"], ["EÛ", "Ẻ"], ["eû", "ẻ"], ["EÕ", "Ẽ"], ["eõ", "ẽ"], ["EÁ", "Ế"], ["eá", "ế"], ["EÀ", "Ề"], ["eà", "ề"], ["EÅ", "Ể"], ["eå", "ể"], ["EÃ", "Ễ"], ["eã", "ễ"], ["EÄ", "Ệ"], ["eä", "ệ"], ["Æ", "Ỉ"], ["æ", "ỉ"], ["Ò", "Ị"], ["ò", "ị"], ["OÏ", "Ọ"], ["oï", "ọ"], ["OÛ", "Ỏ"], ["oû", "ỏ"], ["OÁ", "Ố"], ["oá", "ố"], ["OÀ", "Ồ"], ["oà", "ồ"], ["OÅ", "Ổ"], ["oå", "ổ"], ["OÃ", "Ỗ"], ["oã", "ỗ"], ["OÄ", "Ộ"], ["oä", "ộ"], ["ÔÙ", "Ớ"], ["ôù", "ớ"], ["ÔØ", "Ờ"], ["ôø", "ờ"], ["ÔÛ", "Ở"], ["ôû", "ở"], ["ÔÕ", "Ỡ"], ["ôõ", "ỡ"], ["ÔÏ", "Ợ"], ["ôï", "ợ"], ["UÏ", "Ụ"], ["uï", "ụ"], ["UÛ", "Ủ"], ["uû", "ủ"], ["ÖÙ", "Ứ"], ["öù", "ứ"], ["ÖØ", "Ừ"], ["öø", "ừ"], ["ÖÛ", "Ử"], ["öû", "ử"], ["ÖÕ", "Ữ"], ["öõ", "ữ"], ["ÖÏ", "Ự"], ["öï", "ự"], ["YØ", "Ỳ"], ["yø", "ỳ"], ["Î", "Ỵ"], ["î", "ỵ"], ["YÛ", "Ỷ"], ["yû", "ỷ"], ["YÕ", "Ỹ"], ["yõ", "ỹ"]];
+const tcvn3Pairs = [["Aµ", "À"], ["A¸", "Á"], ["¢", "Â"], ["A·", "Ã"], ["EÌ", "È"], ["EÐ", "É"], ["£", "Ê"], ["I×", "Ì"], ["IÝ", "Í"], ["Oß", "Ò"], ["Oã", "Ó"], ["¤", "Ô"], ["Oâ", "Õ"], ["Uï", "Ù"], ["Uó", "Ú"], ["Yý", "Ý"], ["µ", "à"], ["¸", "á"], ["©", "â"], ["·", "ã"], ["Ì", "è"], ["Ð", "é"], ["ª", "ê"], ["×", "ì"], ["Ý", "í"], ["ß", "ò"], ["ã", "ó"], ["«", "ô"], ["â", "õ"], ["ï", "ù"], ["ó", "ú"], ["ý", "ý"], ["¡", "Ă"], ["¨", "ă"], ["§", "Đ"], ["®", "đ"], ["IÜ", "Ĩ"], ["Ü", "ĩ"], ["Uò", "Ũ"], ["ò", "ũ"], ["¥", "Ơ"], ["¬", "ơ"], ["¦", "Ư"], ["­", "ư"], ["A¹", "Ạ"], ["¹", "ạ"], ["A¶", "Ả"], ["¶", "ả"], ["¢Ê", "Ấ"], ["Ê", "ấ"], ["¢Ç", "Ầ"], ["Ç", "ầ"], ["¢È", "Ẩ"], ["È", "ẩ"], ["¢É", "Ẫ"], ["É", "ẫ"], ["¢Ë", "Ậ"], ["Ë", "ậ"], ["¡¾", "Ắ"], ["¾", "ắ"], ["¡»", "Ằ"], ["»", "ằ"], ["¡¼", "Ẳ"], ["¼", "ẳ"], ["¡½", "Ẵ"], ["½", "ẵ"], ["¡Æ", "Ặ"], ["Æ", "ặ"], ["EÑ", "Ẹ"], ["Ñ", "ẹ"], ["EÎ", "Ẻ"], ["Î", "ẻ"], ["EÏ", "Ẽ"], ["Ï", "ẽ"], ["£Õ", "Ế"], ["Õ", "ế"], ["£Ò", "Ề"], ["Ò", "ề"], ["£Ó", "Ể"], ["Ó", "ể"], ["£Ô", "Ễ"], ["Ô", "ễ"], ["£Ö", "Ệ"], ["Ö", "ệ"], ["IØ", "Ỉ"], ["Ø", "ỉ"], ["IÞ", "Ị"], ["Þ", "ị"], ["Oä", "Ọ"], ["ä", "ọ"], ["Oá", "Ỏ"], ["á", "ỏ"], ["¤è", "Ố"], ["è", "ố"], ["¤å", "Ồ"], ["å", "ồ"], ["¤æ", "Ổ"], ["æ", "ổ"], ["¤ç", "Ỗ"], ["ç", "ỗ"], ["¤é", "Ộ"], ["é", "ộ"], ["¥í", "Ớ"], ["í", "ớ"], ["¥ê", "Ờ"], ["ê", "ờ"], ["¥ë", "Ở"], ["ë", "ở"], ["¥ì", "Ỡ"], ["ì", "ỡ"], ["¥î", "Ợ"], ["î", "ợ"], ["Uô", "Ụ"], ["ô", "ụ"], ["Uñ", "Ủ"], ["ñ", "ủ"], ["¦ø", "Ứ"], ["ø", "ứ"], ["¦õ", "Ừ"], ["õ", "ừ"], ["¦ö", "Ử"], ["ö", "ử"], ["¦÷", "Ữ"], ["÷", "ữ"], ["¦ù", "Ự"], ["ù", "ự"], ["Yú", "Ỳ"], ["ú", "ỳ"], ["Yþ", "Ỵ"], ["þ", "ỵ"], ["Yû", "Ỷ"], ["û", "ỷ"], ["Yü", "Ỹ"], ["ü", "ỹ"]];
+const mappings = { vni: new Map(pairs), tcvn3: new Map(tcvn3Pairs) };
+const source = document.querySelector('#source');
+const result = document.querySelector('#result');
+const status = document.querySelector('#status');
+const detection = document.querySelector('#detection');
+function convert(text, encoding) {
+  if (encoding === 'unicode') return text;
+  const mapping = mappings[encoding === 'tcvn3-upper' ? 'tcvn3' : encoding];
+  if (encoding === 'tcvn3-upper') {
+    return text.replace(/[^\s]+/g, token => {
+      const converted = convertWithMapping(token.replaceAll('đ', 'ñ').replaceAll('Ư', 'Ö'), mapping);
+      return (token.match(/[A-Z]/g) || []).length >= 2 ? converted.toLocaleUpperCase('vi') : converted;
+    });
+  }
+  return convertWithMapping(text, mapping);
+}
+function convertWithMapping(text, mapping) {
+  let output = '';
+  for (let i = 0; i < text.length;) {
+    const pair = text.slice(i, i + 2);
+    if (mapping.has(pair)) { output += mapping.get(pair); i += 2; }
+    else { output += mapping.get(text[i]) ?? text[i]; i++; }
+  }
+  return output;
+}
+// Require multiple characteristic sequences and a clear lead when evidence overlaps.
+// Detection is a hint: legacy character sets overlap with ordinary text.
+function detectEncoding(text) {
+  const count = re => (text.match(re) || []).length;
+  const vni = count(/[aAeEoOuUyY][øùâõïûáàåãäêéèúüëØÙÂÕÏÛÁÀÅÃÄÊÉÈÚÜË]|[ôÔöÖ][ùøûõïÙØÛÕÏ]/g);
+  const tcvn = count(/[­¬][íêëìîøõö÷ù]|[¾»¼½ÆÞµ¸©¨ª«®]/g);
+  // Vietnamese letters outside the legacy tables are strong Unicode evidence.
+  // Conflicting legacy signals leave the input unresolved.
+  const unicode = /[\u1ea0-\u1ef9\u0300\u0301\u0303\u0309\u0323]/i.test(text);
+  if (unicode) return tcvn === 0 && vni < 2 ? 'unicode' : null;
+  if (vni >= 2 && (tcvn === 0 || (vni >= 4 && vni >= 4 * tcvn))) return 'vni';
+  if (tcvn >= 2 && (vni === 0 || (tcvn >= 4 && tcvn >= 4 * vni))) {
+    // The uppercase ABC font can be extracted with these distinctive substitutions.
+    if (/[A-Z][đñƯÖ][A-Z]/.test(text)) return 'tcvn3-upper';
+    return 'tcvn3';
+  }
+  return null;
+}
+const autoDetect = document.querySelector('#auto-detect');
+const encodingOptions = [...document.querySelectorAll('input[name=encoding]')];
+function updateResult() {
+  result.value = '';
+  detection.textContent = '';
+  status.textContent = '';
+  let encoding;
+  if (autoDetect.checked) {
+    encoding = source.value ? detectEncoding(source.value) : null;
+    encodingOptions.forEach(option => { option.checked = option.value === encoding; });
+    if (source.value && !encoding) {
+      detection.textContent = 'Couldn’t detect the encoding. Choose one above.';
+      return;
+    }
+  } else {
+    encoding = encodingOptions.find(option => option.checked)?.value;
+    if (source.value && !encoding) {
+      detection.textContent = 'Choose a source encoding to convert your text.';
+      return;
+    }
+  }
+  if (source.value && encoding) result.value = convert(source.value, encoding);
+}
+source.addEventListener('input', updateResult);
+autoDetect.addEventListener('change', updateResult);
+encodingOptions.forEach(input => input.addEventListener('click', () => {
+  autoDetect.checked = false;
+  updateResult();
+}));
+document.querySelector('#clear').addEventListener('click', () => { source.value = ''; updateResult(); source.focus(); });
+document.querySelector('#copy').addEventListener('click', async () => {
+  if (!result.value) { status.textContent = 'There is no converted text to copy.'; return; }
+  try { await navigator.clipboard.writeText(result.value); status.textContent = 'Copied to clipboard.'; }
+  catch { result.focus(); result.select(); status.textContent = 'Select and copy the text above.'; }
+});
+</script></body></html>
